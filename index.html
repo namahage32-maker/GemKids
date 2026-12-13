@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>GemKids - わくわくクイズバトルRPG</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (丸みのある読みやすいフォント) -->
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- PWA Manifest & Icons -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="GemKids">
+  <link rel="apple-touch-icon" href="./assets/images/icons/icon-192.png">
+  <link rel="icon" type="image/png" href="./assets/images/icons/icon-192.png">
+
+  <!-- ゲーム専用スタイルシート -->
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start p-2 sm:p-3 overflow-x-hidden">
+
+<!-- ================= タイトル画面（起動時オーバーレイ） ================= -->
+  <div id="screen-title" class="fixed inset-0 z-40 bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-950 flex flex-col items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-xl bg-slate-800/90 border-4 border-amber-400/70 rounded-3xl p-5 sm:p-7 shadow-2xl flex flex-col items-center gap-5 text-center">
+
+      <!-- タイトル画像エリア（画像がない場合は自動でロゴ表示にフォールバック） -->
+      <div class="w-full rounded-2xl overflow-hidden border-2 border-slate-600 bg-slate-950/80 shadow-inner relative min-h-[160px] sm:min-h-[220px] flex items-center justify-center">
+        <img id="title-hero-img" src="./assets/images/title.png" alt="GemKids タイトル画像"
+             class="w-full max-h-64 object-cover"
+             onerror="this.classList.add('hidden'); document.getElementById('title-fallback-logo').classList.remove('hidden');">
+        <div id="title-fallback-logo" class="hidden py-8 px-4 flex flex-col items-center gap-2">
+          <div class="text-5xl sm:text-6xl animate-bounce">🗡️✨</div>
+          <h1 class="text-3xl sm:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-orange-400 drop-shadow">
+            GemKids
+          </h1>
+          <p class="text-xs sm:text-sm text-cyan-300 font-bold">わくわくクイズバトルRPG</p>
+        </div>
+      </div>
+
+      <!-- メニューボタン群 -->
+      <div class="w-full flex flex-col gap-3">
+        <!-- つづきから（自動セーブがある場合のみ有効） -->
+        <button id="btn-title-continue" onclick="startFromContinue()"
+                class="btn-game w-full bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-slate-950 font-extrabold py-3.5 px-5 rounded-2xl text-base sm:text-lg flex items-center justify-between border-2 border-amber-200">
+          <span class="flex items-center gap-2">
+            <span class="text-xl">▶️</span>
+            <span>つづきから あそぶ</span>
+          </span>
+          <span id="title-continue-info" class="bg-slate-950/20 text-slate-950 text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-xl">
+            データなし
+          </span>
+        </button>
+
+        <!-- はじめから（名前登録へ） -->
+        <button onclick="openNameInputModal(true)"
+                class="btn-game w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 font-extrabold py-3 px-5 rounded-2xl text-base flex items-center justify-center gap-2 border-2 border-emerald-200">
+          <span class="text-xl">🌱</span>
+          <span>はじめから（なまえを とうろく）</span>
+        </button>
+
+        <!-- セーブファイル読込（兄弟のデータ切り替えにも便利） -->
+        <button onclick="triggerLoadFile()"
+                class="btn-game w-full bg-sky-600 hover:bg-sky-500 text-white font-extrabold py-2.5 px-5 rounded-2xl text-sm flex items-center justify-center gap-2 border-2 border-sky-400/60">
+          <i class="fa-solid fa-folder-open"></i>
+          <span>セーブファイルから つづきを あそぶ</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- メインコンテナ -->
+  <div id="game-container" class="w-full max-w-4xl bg-slate-800 border-4 border-slate-600 rounded-3xl shadow-2xl overflow-hidden flex flex-col transition-all duration-200">
+
+    <!-- ================= ヘッダー（ステータス＆システムボタン） ================= -->
+    <header class="bg-slate-900 border-b-4 border-slate-700 p-3 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- タイトル＆プレイヤー情報 -->
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl sm:text-3xl shadow-md border-2 border-amber-200">
+            🗡️
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="bg-amber-500 text-slate-950 font-extrabold px-2.5 py-0.5 rounded-lg text-xs sm:text-sm">
+                Lv.<span id="ui-level">1</span>
+              </span>
+              <button onclick="openNameInputModal(false)" title="タップして なまえをかえる"
+                      class="bg-slate-800 hover:bg-slate-700 border border-amber-400/50 text-white font-extrabold px-2.5 py-0.5 rounded-lg text-xs sm:text-sm flex items-center gap-1 transition-colors">
+                <span id="ui-player-name">ゆうしゃ</span>
+                <i class="fa-solid fa-pen text-[10px] text-amber-300"></i>
+              </button>
+              <span class="font-bold text-xs sm:text-sm text-amber-300" id="ui-player-title">みならい勇者</span>
+              <!-- 現在の画面レイアウト表示バッジ -->
+              <span id="layout-status-badge" class="bg-slate-800 border border-slate-600 text-cyan-300 text-[10px] font-extrabold px-2 py-0.5 rounded-full">
+                🖥️ 自動ワイド
+              </span>
+            </div>
+            <!-- マイクラ風ハートHP表示 ＆ 経験値バー（横並び対応） -->
+            <div class="mt-1 flex items-center gap-3 flex-wrap">
+              <div class="flex items-center gap-0.5 flex-wrap" id="header-hearts" title="プレイヤーのライフ"></div>
+              <div class="flex items-center gap-1.5">
+                <div class="w-24 sm:w-32 h-2.5 bg-slate-700 rounded-full overflow-hidden border border-slate-600">
+                  <div id="ui-exp-bar" class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-300" style="width: 0%;"></div>
+                </div>
+                <span class="text-[10px] sm:text-[11px] text-slate-300 font-bold">
+                  EXP:<span id="ui-exp">0</span>/<span id="ui-next-exp">30</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ステータス数値（攻撃力・ゴールド） -->
+        <div class="flex items-center gap-2">
+          <div class="bg-slate-800 border-2 border-slate-700 px-2.5 py-1 rounded-xl flex items-center gap-1.5">
+            <span class="text-base sm:text-lg">⚔️</span>
+            <div>
+              <div class="text-[10px] text-slate-400 leading-none">こうげき力</div>
+              <div class="font-extrabold text-rose-400 text-xs sm:text-sm" id="ui-atk">10</div>
+            </div>
+          </div>
+          <div class="bg-slate-800 border-2 border-slate-700 px-2.5 py-1 rounded-xl flex items-center gap-1.5">
+            <span class="text-base sm:text-lg">🪙</span>
+            <div>
+              <div class="text-[10px] text-slate-400 leading-none">ゴールド</div>
+              <div class="font-extrabold text-yellow-400 text-xs sm:text-sm"><span id="ui-gold">0</span> G</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- システム・画面向き切替・セーブ管理ボタン群 -->
+        <div class="flex items-center gap-1.5 w-full sm:w-auto justify-end mt-1 sm:mt-0 border-t sm:border-t-0 border-slate-800 pt-2 sm:pt-0">
+          <button onclick="cycleLayoutPref()" id="btn-layout-mode" class="btn-game bg-indigo-700 hover:bg-indigo-600 text-white px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1" title="画面レイアウト切替（自動 / 横ワイド固定 / 縦固定）">
+            <i class="fa-solid fa-display" id="icon-layout-mode"></i>
+            <span id="label-layout-mode" class="hidden md:inline">自動切替</span>
+          </button>
+          <button onclick="toggleSound()" id="btn-sound" class="btn-game bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1" title="音のON/OFF">
+            <i class="fa-solid fa-volume-high" id="icon-sound"></i>
+            <span class="hidden lg:inline">音</span>
+          </button>
+          <button onclick="nextBgm()" id="btn-next-bgm" class="btn-game bg-slate-700 hover:bg-slate-600 text-amber-300 px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1" title="べつの きょくに する">
+            <i class="fa-solid fa-forward-step"></i>
+            <span class="hidden lg:inline">次の曲</span>
+          </button>
+          <button onclick="openSaveModal()" class="btn-game bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1">
+            <i class="fa-solid fa-download"></i>
+            <span>セーブ出力</span>
+          </button>
+          <button onclick="triggerLoadFile()" class="btn-game bg-sky-600 hover:bg-sky-500 text-white px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1">
+            <i class="fa-solid fa-upload"></i>
+            <span>データ読込</span>
+          </button>
+          <input type="file" id="file-load-input" accept=".json" class="hidden" onchange="handleFileLoad(event)">
+          <button onclick="openResetModal()" class="btn-game bg-rose-700 hover:bg-rose-600 text-white px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1">
+            <i class="fa-solid fa-rotate-left"></i>
+            <span class="hidden sm:inline">はじめから</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================= メイン画面切り替えエリア ================= -->
+    <main class="p-3 sm:p-4 flex-1 flex flex-col justify-between">
+
+      <!-- 【1. ホーム画面（縦画面：1カラム＋アコーディオン ／ 横画面：左右2ペインダッシュボード）】 -->
+      <section id="screen-home" class="flex flex-col gap-3">
+        
+        <div id="home-layout-grid" class="flex flex-col gap-3.5">
+
+          <!-- ◆ホーム左ペイン：難易度・モード設定 ＆ ジャンル選択（冒険へ出発） -->
+          <div id="home-left-col" class="flex flex-col gap-3">
+            <!-- 設定バー（問題のむずかしさ ＆ マイクラ風モード切替） -->
+            <div class="grid grid-cols-1 gap-2">
+              <!-- 難易度フィルター（4段階：おまかせ / ★1 / ★★2 / ★★★3） -->
+              <div class="bg-slate-900/80 border-2 border-slate-700 rounded-2xl p-2.5 flex flex-col justify-between gap-1.5">
+                <div class="flex items-center justify-between flex-wrap gap-1">
+                  <div class="flex items-center gap-1">
+                    <span class="text-sm">🎓</span>
+                    <h2 class="font-extrabold text-xs text-slate-200">もんだいの むずかしさ（4だんかい）</h2>
+                  </div>
+                  <span id="diff-bonus-hint" class="text-[10px] text-amber-300 font-bold">レベルに合わせて自動調整</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 w-full">
+                  <button onclick="setDifficultyFilter('all')" id="diff-btn-all" class="diff-btn px-1.5 py-1.5 rounded-xl font-bold text-[11px] border-2 transition-all">
+                    おまかせ
+                  </button>
+                  <button onclick="setDifficultyFilter(1)" id="diff-btn-1" class="diff-btn px-1.5 py-1.5 rounded-xl font-bold text-[11px] border-2 transition-all">
+                    ★1 やさしい
+                  </button>
+                  <button onclick="setDifficultyFilter(2)" id="diff-btn-2" class="diff-btn px-1.5 py-1.5 rounded-xl font-bold text-[11px] border-2 transition-all">
+                    ★★2 ふつう
+                  </button>
+                  <button onclick="setDifficultyFilter(3)" id="diff-btn-3" class="diff-btn px-1.5 py-1.5 rounded-xl font-bold text-[11px] border-2 transition-all">
+                    ★★★3 むずかしい
+                  </button>
+                </div>
+              </div>
+
+              <!-- バトルモード（ピースフル / サバイバル） -->
+              <div class="bg-slate-900/80 border-2 border-slate-700 rounded-2xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-sm">❤️</span>
+                  <h2 class="font-extrabold text-xs text-slate-200">まちがえたときの ルール</h2>
+                  <span class="text-[10px] text-slate-400">（ハート制）</span>
+                </div>
+                <div class="flex gap-1.5 w-full sm:w-64">
+                  <button onclick="setBattleMode('peaceful')" id="mode-btn-peaceful" class="flex-1 px-2 py-1.5 rounded-xl font-bold text-[11px] border-2 transition-all">
+                    🕊️ ピースフル
+                  </button>
+                  <button onclick="setBattleMode('survival')" id="mode-btn-survival" class="flex-1 px-2 py-1.5 rounded-xl font-bold text-[11px] border-2 transition-all">
+                    ⚔️ サバイバル
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 通常バトル出発（ジャンル選択） -->
+            <div id="home-genre-grid-wrap">
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-sm sm:text-base font-extrabold text-amber-300 flex items-center gap-2">
+                  <i class="fa-solid fa-compass"></i>
+                  <span>どの ジャンルで ぼうけんする？</span>
+                </h2>
+                <span class="text-[11px] text-slate-400 hidden sm:inline" id="genre-shortcut-hint">キー [1]〜[5] でも えらべるよ</span>
+              </div>
+              <!-- ジャンルボタン一覧 -->
+              <div id="genre-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2"></div>
+            </div>
+          </div>
+
+          <!-- ◆ホーム右ペイン：サブメニュー（横長時はタブ切替パネル ／ 縦長時はアコーディオン） -->
+          <div id="home-right-col" class="flex flex-col gap-2.5 pt-1 border-t-2 border-slate-700/80">
+
+            <!-- ★横長ワイド画面専用のクイックタブバー（縦長時は自動で非表示） -->
+            <div id="home-right-tabs" class="hidden gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+              <button onclick="selectLandscapeHomeTab('boss')" id="land-tab-boss" class="flex-1 py-2 px-2 rounded-lg text-xs font-extrabold transition-all flex items-center justify-center gap-1">
+                <span>🔥</span><span>ボス・復習</span>
+                <span id="land-badge-boss" class="bg-rose-600 text-white text-[10px] px-1.5 py-0.5 rounded-full">!</span>
+              </button>
+              <button onclick="selectLandscapeHomeTab('shop')" id="land-tab-shop" class="flex-1 py-2 px-2 rounded-lg text-xs font-extrabold transition-all flex items-center justify-center gap-1">
+                <span>🏪</span><span>ショップ</span>
+              </button>
+              <button onclick="selectLandscapeHomeTab('inv')" id="land-tab-inv" class="flex-1 py-2 px-2 rounded-lg text-xs font-extrabold transition-all flex items-center justify-center gap-1">
+                <span>🎒</span><span>もちもの</span>
+              </button>
+              <button onclick="selectLandscapeHomeTab('stats')" id="land-tab-stats" class="flex-1 py-2 px-2 rounded-lg text-xs font-extrabold transition-all flex items-center justify-center gap-1">
+                <span>📊</span><span>せいせき</span>
+                <span id="land-badge-stats" class="bg-purple-600 text-white text-[10px] px-1.5 py-0.5 rounded-full">0</span>
+              </button>
+            </div>
+
+            <!-- 【パネル1：🔥 ボスバトル ＆ ニガテ復習ボス】 -->
+            <div id="acc-wrap-boss" class="acc-panel-wrap bg-gradient-to-r from-rose-950/90 via-slate-900 to-indigo-950/90 border-2 border-rose-500/70 rounded-2xl overflow-hidden shadow">
+              <button onclick="toggleAccordion('boss')" class="acc-header-btn w-full p-3 sm:px-4 flex items-center justify-between text-left hover:bg-white/5 transition-colors">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <span class="text-xl">🔥</span>
+                  <span class="font-extrabold text-sm sm:text-base text-rose-400">強敵！ボスバトル ＆ 復習ボス</span>
+                  <span id="boss-header-badge" class="bg-rose-600 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">
+                    Lv.3〜解放
+                  </span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-rose-200/80 hidden sm:inline" id="acc-hint-boss">タップで開く</span>
+                  <i class="fa-solid fa-chevron-down text-rose-300 acc-chevron"></i>
+                </div>
+              </button>
+
+              <div id="acc-body-boss" class="acc-panel-body hidden p-3.5 pt-2 border-t border-rose-500/30 space-y-2.5">
+                
+                <!-- ニガテ復習バトル専用ボスバナー -->
+                <div id="review-boss-card" class="bg-gradient-to-r from-purple-950/90 via-indigo-950/90 to-slate-900 border-2 border-purple-400/70 rounded-2xl p-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-md">
+                  <!-- JSで動的に描画 -->
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-rose-500/20">
+                  <p class="text-[11px] text-rose-200/90 font-bold">
+                    ▼ レベル解放＆難易度限定EXボス（初勝利で限定おたから＆ショップ限定装備解放！）
+                  </p>
+                  <div class="flex items-center gap-1.5 bg-slate-950/80 px-2.5 py-1 rounded-xl border border-rose-500/40 self-start sm:self-auto shrink-0">
+                    <span class="text-[11px] text-slate-300 font-bold whitespace-nowrap">ボスの問題:</span>
+                    <select id="boss-genre-select" onchange="setBossGenre(this.value)" class="bg-slate-800 text-amber-300 font-extrabold text-xs rounded-lg px-2 py-1 border border-slate-600 outline-none">
+                    </select>
+                  </div>
+                </div>
+
+                <!-- 現在発動中のボス撃破パッシブボーナス表示 -->
+                <div id="boss-passive-banner" class="bg-slate-950/70 border border-amber-400/40 rounded-xl px-3 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2"></div>
+
+                <div id="boss-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 max-h-64 overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+
+            <!-- 【パネル2＆3：🏪 ショップ ＆ 🎒 もちもの・ずかん】 -->
+            <div id="home-shop-inv-grid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-start">
+
+              <!-- 🏪 ショップ -->
+              <div id="acc-wrap-shop" class="acc-panel-wrap bg-slate-900/80 border-2 border-slate-700 rounded-2xl overflow-hidden">
+                <button onclick="toggleAccordion('shop')" class="acc-header-btn w-full p-3 sm:px-4 flex items-center justify-between text-left hover:bg-white/5 transition-colors">
+                  <div class="flex items-center gap-2">
+                    <span class="text-lg">🏪</span>
+                    <span class="font-extrabold text-amber-400 text-sm sm:text-base">ショップ</span>
+                    <span class="bg-slate-800 border border-slate-600 text-yellow-400 text-[11px] font-extrabold px-2 py-0.5 rounded-lg">
+                      🪙 <span id="shop-header-gold">0</span> G
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] text-slate-400" id="acc-hint-shop">開く</span>
+                    <i class="fa-solid fa-chevron-down text-slate-400 acc-chevron"></i>
+                  </div>
+                </button>
+
+                <div id="acc-body-shop" class="acc-panel-body hidden p-3.5 pt-2 border-t border-slate-800">
+                  <div class="flex gap-1 mb-2.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                    <button onclick="setShopTab('weapon')" id="shop-tab-weapon" class="flex-1 py-1 rounded-lg text-xs font-extrabold transition-all">⚔️ぶき</button>
+                    <button onclick="setShopTab('armor')" id="shop-tab-armor" class="flex-1 py-1 rounded-lg text-xs font-extrabold transition-all">🛡️ぼうぐ</button>
+                    <button onclick="setShopTab('tool')" id="shop-tab-tool" class="flex-1 py-1 rounded-lg text-xs font-extrabold transition-all">🎒どうぐ</button>
+                    <button onclick="setShopTab('treasure')" id="shop-tab-treasure" class="flex-1 py-1 rounded-lg text-xs font-extrabold transition-all">👑おたから</button>
+                  </div>
+                  <div id="shop-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+                </div>
+              </div>
+
+              <!-- 🎒 もちもの・ずかん -->
+              <div id="acc-wrap-inv" class="acc-panel-wrap bg-slate-900/80 border-2 border-slate-700 rounded-2xl overflow-hidden">
+                <button onclick="toggleAccordion('inv')" class="acc-header-btn w-full p-3 sm:px-4 flex items-center justify-between text-left hover:bg-white/5 transition-colors">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-lg">🎒</span>
+                    <span class="font-extrabold text-cyan-400 text-sm sm:text-base">もちもの・ずかん</span>
+                    <span class="bg-slate-800 border border-slate-600 text-amber-300 text-[11px] font-extrabold px-2 py-0.5 rounded-lg" id="treasure-count-badge">
+                      👑おたから: 0個
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] text-slate-400" id="acc-hint-inv">開く</span>
+                    <i class="fa-solid fa-chevron-down text-slate-400 acc-chevron"></i>
+                  </div>
+                </button>
+
+                <div id="acc-body-inv" class="acc-panel-body hidden p-3.5 pt-2 border-t border-slate-800">
+                  <div class="flex gap-1 mb-2.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                    <button onclick="setInvTab('weapon')" id="inv-tab-weapon" class="flex-1 py-1 rounded-lg text-xs font-extrabold transition-all">⚔️ぶき</button>
+                    <button onclick="setInvTab('armor')" id="inv-tab-armor" class="flex-1 py-1 rounded-lg text-xs font-extrabold transition-all">🛡️ぼうぐ</button>
+                    <button onclick="setInvTab('tool')" id="inv-tab-tool" class="flex-1 py-1 rounded-lg text-xs font-extrabold transition-all">🎒どうぐ</button>
+                    <button onclick="setInvTab('treasure')" id="inv-tab-treasure" class="flex-1 py-1 rounded-lg text-xs font-extrabold transition-all">👑おたから</button>
+                  </div>
+                  <div id="treasure-bonus-panel" class="hidden mb-2 bg-amber-500/10 border border-amber-400/40 rounded-xl p-2 text-xs">
+                    <div class="font-extrabold text-amber-300 mb-0.5">✨ おたからコレクション特典（自動発動中）</div>
+                    <div id="treasure-bonus-desc" class="text-slate-200 text-[11px] leading-relaxed"></div>
+                  </div>
+                  <div id="inventory-list" class="flex flex-wrap gap-2 max-h-56 overflow-y-auto"></div>
+                  <div class="mt-3 pt-2 border-t border-slate-800 flex justify-between text-xs text-slate-400">
+                    <span>たおした敵: <strong class="text-white" id="ui-monsters-defeated">0</strong> たい</span>
+                    <span>せいかい数: <strong class="text-white" id="ui-total-correct">0</strong> もん</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- 【パネル4：📊 せいせき・まちがいノート（正答率＆復習バトル連動）】 -->
+            <div id="acc-wrap-stats" class="acc-panel-wrap bg-slate-900/90 border-2 border-purple-500/60 rounded-2xl overflow-hidden shadow">
+              <button onclick="toggleAccordion('stats')" class="acc-header-btn w-full p-3 sm:px-4 flex items-center justify-between text-left hover:bg-white/5 transition-colors">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <span class="text-xl">📊</span>
+                  <span class="font-extrabold text-sm sm:text-base text-purple-300">せいせき・まちがいノート</span>
+                  <span id="stats-header-badge" class="bg-purple-600 text-white text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">
+                    要復習: 0問
+                  </span>
+                  <span id="stats-overall-rate-badge" class="bg-slate-800 border border-slate-600 text-cyan-300 text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg">
+                    全体の正答率: --%
+                  </span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-purple-200/80 hidden sm:inline" id="acc-hint-stats">タップで開く</span>
+                  <i class="fa-solid fa-chevron-down text-purple-300 acc-chevron"></i>
+                </div>
+              </button>
+
+              <div id="acc-body-stats" class="acc-panel-body hidden p-3.5 pt-2 border-t border-purple-500/30 space-y-3">
+                
+                <!-- タブ切り替え（まちがいノート / 各設問の正答率） -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div class="flex gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                    <button onclick="setStatsTab('wrong')" id="stats-tab-wrong" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all">
+                      📝 まちがいノート (<span id="wrong-tab-count">0</span>)
+                    </button>
+                    <button onclick="setStatsTab('accuracy')" id="stats-tab-accuracy" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all">
+                      📈 もんだい別の正答率
+                    </button>
+                  </div>
+
+                  <!-- まちがいノートから直接「ニガテ復習バトル」へ出発するボタン -->
+                  <button onclick="startReviewBossBattle()" id="btn-quick-review-battle" class="btn-game bg-gradient-to-r from-purple-600 to-rose-600 hover:brightness-110 text-white font-extrabold text-xs px-3.5 py-2 rounded-xl flex items-center justify-center gap-1.5 border border-purple-300/50">
+                    <span>👻 ニガテ復習ボスに挑む！</span>
+                    <span class="bg-black/30 px-1.5 py-0.5 rounded text-[10px]">ご褒美つき</span>
+                  </button>
+                </div>
+
+                <!-- タブ1中身：まちがいノート（間違えた問題の履歴リスト） -->
+                <div id="stats-panel-wrong" class="space-y-2">
+                  <div class="text-[11px] text-slate-300 flex items-center justify-between">
+                    <span>※バトルで間違えた問題が記録されます。復習バトルで正解すると自動で消えるよ！</span>
+                  </div>
+                  <div id="wrong-note-list" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    <!-- JSで描画 -->
+                  </div>
+                </div>
+
+                <!-- タブ2中身：各設問ごとの正答率一覧 -->
+                <div id="stats-panel-accuracy" class="hidden space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/60 p-2 rounded-xl border border-slate-800">
+                    <div class="flex items-center gap-1.5 text-xs">
+                      <span class="text-slate-400 font-bold">ジャンル:</span>
+                      <select id="stats-genre-filter" onchange="renderStatsAndWrongNote()" class="bg-slate-800 text-white font-bold text-xs rounded-lg px-2 py-1 border border-slate-600 outline-none">
+                      </select>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-xs">
+                      <span class="text-slate-400 font-bold">ならび順:</span>
+                      <select id="stats-sort-select" onchange="renderStatsAndWrongNote()" class="bg-slate-800 text-amber-300 font-bold text-xs rounded-lg px-2 py-1 border border-slate-600 outline-none">
+                        <option value="low_rate">🔥 ニガテ順 (正答率が低い順)</option>
+                        <option value="high_rate">✨ 得意順 (正答率が高い順)</option>
+                        <option value="most_played">📊 出題回数が多い順</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div id="accuracy-table-list" class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                    <!-- JSで各設問の正答率カードを描画 -->
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- 【2. バトル画面（縦画面：上下配置 ／ 横画面：左ステージ・右クイズの2カラムワイド構成）】 -->
+      <section id="screen-battle" class="hidden flex-col justify-between flex-1 gap-2.5">
+        
+        <!-- バトル最上部：プレイヤーハート ＆ お助けどうぐ使用バー -->
+        <div class="bg-slate-900 border-2 border-slate-700 rounded-2xl p-2 px-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-extrabold text-slate-300">じぶんのライフ:</span>
+            <div id="battle-player-hearts" class="flex items-center gap-1 flex-wrap"></div>
+          </div>
+          <!-- バトル中に使えるどうぐボタン -->
+          <div id="battle-tools-bar" class="flex items-center gap-1.5 flex-wrap"></div>
+        </div>
+
+        <!-- バトルメイン領域（横画面では左：モンスター、右：問題＆選択肢に2分割） -->
+        <div id="battle-main-grid" class="flex flex-col gap-3 flex-1">
+
+          <!-- ◆バトル左カラム（縦画面では上部）：モンスター表示ステージ -->
+          <div id="battle-stage-box" class="relative bg-gradient-to-b from-indigo-950 via-slate-900 to-slate-800 border-2 border-slate-600 rounded-2xl p-3 sm:p-4 flex flex-col items-center justify-between min-h-[190px] sm:min-h-[210px] overflow-hidden">
+            
+            <!-- ジャンルバッジ & 退却ボタン -->
+            <div class="w-full flex flex-wrap justify-between items-center gap-2 z-10 mb-1">
+              <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <span id="battle-genre-badge" class="bg-indigo-600 text-white text-xs sm:text-sm font-extrabold px-3 py-1 rounded-full shadow">
+                  ジャンル
+                </span>
+                <span id="battle-boss-badge" class="hidden bg-rose-600 text-white text-[11px] sm:text-xs font-extrabold px-2.5 py-1 rounded-full shadow animate-pulse">
+                  🔥 BOSS
+                </span>
+              </div>
+              <button onclick="retreatBattle()" class="bg-slate-700/80 hover:bg-slate-600 text-slate-200 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-500 shrink-0">
+                🏃 にげる
+              </button>
+            </div>
+
+            <!-- モンスター名＆HPバー -->
+            <div class="w-full max-w-md my-1 text-center z-10">
+              <div class="font-extrabold text-base sm:text-xl text-white drop-shadow mb-1" id="enemy-name">
+                モンスター名
+              </div>
+              <div class="flex items-center gap-2 justify-center">
+                <span class="text-xs font-extrabold text-rose-400">HP</span>
+                <div class="w-44 sm:w-56 h-4 bg-slate-950 rounded-full p-0.5 border border-slate-600 overflow-hidden">
+                  <div id="enemy-hp-bar" class="h-full bg-gradient-to-r from-rose-500 to-orange-400 rounded-full transition-all duration-300" style="width: 100%;"></div>
+                </div>
+                <span class="text-xs sm:text-sm font-extrabold text-white">
+                  <span id="enemy-hp">30</span>/<span id="enemy-max-hp">30</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- モンスター画像または絵文字 -->
+            <div id="enemy-visual-container" class="relative my-1 flex items-center justify-center h-24 sm:h-28">
+              <div id="enemy-sprite" class="anim-float text-6xl sm:text-7xl select-none flex items-center justify-center">
+                👾
+              </div>
+              <div id="effect-layer" class="absolute inset-0 pointer-events-none"></div>
+            </div>
+          </div>
+
+          <!-- ◆バトル右カラム（縦画面では下部）：問題パネル ＆ 4択コマンド -->
+          <div id="battle-right-col" class="flex flex-col justify-between gap-2.5 flex-1">
+
+            <!-- 問題文エリア（時計やブロック画像がある場合は問題文と横並びでコンパクトに表示可能） -->
+            <div id="question-box" class="bg-slate-900 border-2 border-slate-600 rounded-2xl p-3 sm:p-4 shadow-inner flex flex-col justify-center min-h-[100px]">
+              <div class="flex items-center justify-between text-xs text-slate-400 mb-1 flex-wrap gap-1">
+                <div class="flex items-center gap-2">
+                  <span id="question-difficulty-stars" class="text-amber-400 font-bold">★1</span>
+                  <span id="question-stat-badge" class="bg-slate-800 border border-slate-700 text-slate-300 px-2 py-0.5 rounded text-[11px] font-bold">
+                    初挑戦！
+                  </span>
+                </div>
+                <span class="hidden sm:inline">キー [1] [2] [3] [4] でも えらべるよ！</span>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-center justify-center gap-3 my-auto py-1">
+                <!-- 問題用画像（時計・お金・ブロック等） -->
+                <div id="question-image-wrap" class="hidden justify-center shrink-0">
+                  <img id="question-image" src="" alt="もんだい画像" class="max-h-28 sm:max-h-32 rounded-xl border-2 border-slate-600 bg-slate-950">
+                </div>
+                <!-- 問題テキスト -->
+                <div id="question-text" class="text-base sm:text-xl lg:text-2xl font-extrabold text-white leading-relaxed text-center">
+                  ここに もんだいが でます
+                </div>
+              </div>
+            </div>
+
+            <!-- 4択ボタン または 解説＆次へパネル -->
+            <div class="relative">
+              <!-- 4択ボタングリッド -->
+              <div id="choices-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5"></div>
+
+              <!-- 解答後の結果＆解説オーバーレイ -->
+              <div id="answer-feedback" class="hidden bg-slate-900/95 border-2 border-slate-500 rounded-2xl p-3.5 sm:p-4 flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="flex items-center gap-3 text-center sm:text-left">
+                  <div id="feedback-icon" class="text-3xl sm:text-4xl shrink-0">⭕</div>
+                  <div>
+                    <div id="feedback-title" class="font-extrabold text-base sm:text-lg text-amber-300">大せいかい！</div>
+                    <div id="feedback-exp" class="text-xs sm:text-sm text-slate-200 mt-0.5">かいせつテキスト</div>
+                  </div>
+                </div>
+                <button onclick="nextStepAfterAnswer()" id="btn-next-question" class="btn-game w-full sm:w-auto bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold px-5 py-3 rounded-xl text-sm sm:text-base whitespace-nowrap flex items-center justify-center gap-2 shrink-0">
+                  <span>つぎへ</span>
+                  <span class="text-xs bg-slate-900/20 px-2 py-0.5 rounded">[Enter]</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- 【3. バトル勝利リザルト画面】 -->
+      <section id="screen-victory" class="hidden flex-col items-center justify-center flex-1 text-center py-3 gap-3">
+        <div class="flex flex-col md:flex-row items-center justify-center gap-5 w-full max-w-3xl">
+          <!-- 左側：トロフィー＆勝利メッセージ -->
+          <div class="flex flex-col items-center justify-center flex-1">
+            <div class="text-5xl sm:text-7xl animate-bounce mb-2" id="victory-trophy-icon">🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-300 drop-shadow" id="victory-headline">バトルに かったぞ！</h2>
+            <p class="text-slate-300 mt-1 text-sm sm:text-base"><span id="victory-enemy-name" class="font-bold text-white">モンスター</span> を やっつけた！</p>
+          </div>
+
+          <!-- 右側：獲得報酬ボックス -->
+          <div class="bg-slate-900 border-2 border-slate-700 rounded-2xl p-4 sm:p-5 w-full max-w-md space-y-2.5 flex-1">
+            <div class="flex justify-between items-center text-sm sm:text-base border-b border-slate-800 pb-2">
+              <span class="text-slate-300">✨ けいけんち (EXP)</span>
+              <span class="font-extrabold text-cyan-400">+<span id="victory-exp">20</span> EXP</span>
+            </div>
+            <div class="flex justify-between items-center text-sm sm:text-base border-b border-slate-800 pb-2">
+              <span class="text-slate-300">🪙 ゴールド</span>
+              <span class="font-extrabold text-yellow-400">+<span id="victory-gold">30</span> G</span>
+            </div>
+            <!-- ドロップアイテム・ボス撃破報酬表示 -->
+            <div id="victory-drop-box" class="hidden flex-col gap-1 text-xs sm:text-sm pt-1 bg-emerald-950/60 border border-emerald-500/50 rounded-xl p-2.5">
+              <span class="text-emerald-300 font-bold text-xs">🎁 おたから＆ご褒美ゲット！</span>
+              <span class="font-extrabold text-amber-300" id="victory-drop-name">アイテム名</span>
+            </div>
+            <!-- レベルアップ通知 -->
+            <div id="victory-levelup-box" class="hidden bg-gradient-to-r from-amber-500/20 to-orange-500/20 border-2 border-amber-400 rounded-xl p-2.5 mt-2 animate-pulse">
+              <div class="text-amber-300 font-extrabold text-base sm:text-lg">🎉 レベルアップ！！ 🎉</div>
+              <div class="text-xs text-white mt-0.5">
+                Lv.<span id="victory-new-level">2</span> になった！ こうげき力が アップしたよ！
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 連戦ボタン ＆ ホームへ戻るボタン -->
+        <div class="flex flex-col sm:flex-row gap-3 w-full max-w-lg justify-center mt-1">
+          <button onclick="continueSameBattle()" id="btn-continue-battle" class="btn-game flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold px-5 py-3 rounded-2xl text-sm sm:text-base flex items-center justify-center gap-2">
+            <span>🔄 このまま つづける</span>
+            <span class="text-xs bg-slate-900/20 px-2 py-0.5 rounded">[Enter]</span>
+          </button>
+          <button onclick="returnToHome()" class="btn-game flex-1 bg-slate-700 hover:bg-slate-600 text-white font-extrabold px-5 py-3 rounded-2xl text-sm sm:text-base flex items-center justify-center gap-2">
+            <span>🏠 ホームにもどる</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 【4. サバイバル敗北（ベッドで復活）画面】 -->
+      <section id="screen-gameover" class="hidden flex-col items-center justify-center flex-1 text-center py-4 gap-4">
+        <div class="text-5xl sm:text-6xl">🛏️</div>
+        <div>
+          <h2 class="text-xl sm:text-3xl font-extrabold text-rose-400">ハートが なくなってしまった！</h2>
+          <p class="text-slate-300 mt-1.5 text-xs sm:text-base">
+            でも 大丈夫！ マイクラの ベッドで ぐっすり寝て、<br>
+            <strong class="text-emerald-400">ハートが まんたんに かいふく</strong> したよ！（ゴールドやアイテムは減らないよ）
+          </p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-3 w-full max-w-md justify-center mt-1">
+          <button onclick="continueSameBattle()" class="btn-game flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold px-5 py-3 rounded-2xl text-sm sm:text-base flex items-center justify-center gap-2">
+            <span>🔄 リベンジする</span>
+            <span class="text-xs bg-slate-900/20 px-2 py-0.5 rounded">[Enter]</span>
+          </button>
+          <button onclick="returnToHome()" class="btn-game flex-1 bg-slate-700 hover:bg-slate-600 text-white font-extrabold px-5 py-3 rounded-2xl text-sm sm:text-base flex items-center justify-center gap-2">
+            <span>🏠 ホームにもどる</span>
+          </button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ================= モーダルウィンドウ群 ================= -->
+
+  <!-- セーブファイル出力モーダル -->
+  <div id="modal-save" class="fixed inset-0 bg-black/75 hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-800 border-4 border-slate-600 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <h3 class="text-xl font-extrabold text-emerald-400 flex items-center gap-2">
+        <i class="fa-solid fa-floppy-disk"></i> セーブデータを ファイルに保存
+      </h3>
+      <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+        セーブデータの「なまえ（タイトル）」を いれてね。<br>
+        スマホ・タブレット・PCの どこでも 続きから あそべるよ！
+      </p>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1 font-bold">セーブデータの なまえ</label>
+        <input type="text" id="save-title-input" placeholder="れい：たろう_Lv5_11月25日" 
+               class="w-full bg-slate-900 border-2 border-slate-600 focus:border-emerald-400 rounded-xl px-4 py-3 text-white font-bold text-base outline-none">
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button onclick="closeSaveModal()" class="btn-game flex-1 bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 rounded-xl">
+          やめる
+        </button>
+        <button onclick="exportSaveFile()" class="btn-game flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 rounded-xl">
+          ほぞんする
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- はじめから（リセット確認）モーダル -->
+  <div id="modal-reset" class="fixed inset-0 bg-black/75 hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-800 border-4 border-slate-600 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl text-center">
+      <div class="text-5xl">⚠️</div>
+      <h3 class="text-xl font-extrabold text-rose-400">ほんとうに はじめから あそぶ？</h3>
+      <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+        いまの レベルや アイテム、せいせき履歴が すべて リセットされて レベル1 に もどります。<br>
+        （※残しておきたいときは 先に「セーブ出力」をしてね！）
+      </p>
+      <div class="flex gap-3 pt-2">
+        <button onclick="closeResetModal()" class="btn-game flex-1 bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 rounded-xl">
+          やめる
+        </button>
+        <button onclick="confirmResetGame()" class="btn-game flex-1 bg-rose-600 hover:bg-rose-500 text-white font-extrabold py-3 rounded-xl">
+          リセットする
+        </button>
+      </div>
+    </div>
+  </div>
+
+<!-- プレイヤー名 入力・変更モーダル -->
+  <div id="modal-name" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-800 border-4 border-amber-400 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl text-center">
+      <div class="text-4xl">✏️</div>
+      <h3 id="modal-name-title" class="text-xl font-extrabold text-amber-300">ぼうけんしゃの なまえを いれてね！</h3>
+      <p id="modal-name-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+        きみの なまえを とうろくして、レベル1から ぼうけんを はじめよう！
+      </p>
+      <div class="text-left">
+        <label class="block text-xs text-slate-400 mb-1 font-bold">プレイヤーの なまえ（12もじ まで）</label>
+        <input type="text" id="player-name-input" maxlength="12" placeholder="れい：たろう"
+               onkeydown="if(event.key === 'Enter'){ event.stopPropagation(); confirmPlayerName(); }"
+               class="w-full bg-slate-900 border-2 border-slate-600 focus:border-amber-400 rounded-xl px-4 py-3 text-white font-extrabold text-lg text-center outline-none">
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button onclick="closeNameInputModal()" class="btn-game flex-1 bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 rounded-xl">
+          やめる
+        </button>
+        <button onclick="confirmPlayerName()" id="btn-confirm-name" class="btn-game flex-1 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold py-3 rounded-xl">
+          けってい！
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast-msg" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-950 font-extrabold px-5 py-2.5 rounded-full shadow-lg transition-all duration-300 opacity-0 pointer-events-none z-50">
+    メッセージ
+  </div>
+
+
+  <!-- =========================================================================
+       JavaScript 分割ファイル読み込み（データ定義 → コアシステム）
+  ========================================================================== -->
+  <!-- 1. データ定義・問題自動生成エンジン -->
+  <script src="./js/data/questions.js"></script>
+  <script src="./js/data/generators.js"></script>
+  <script src="./js/data/monsters.js"></script>
+  <script src="./js/data/items.js"></script>
+
+  <!-- 2. ゲームコアシステム -->
+  <script src="./js/core/audio.js"></script>
+  <script src="./js/core/save.js"></script>
+  <script src="./js/core/ui.js"></script>
+  <script src="./js/core/battle.js"></script>
+
+  <!-- 3. PWA Service Worker 登録（http/https環境のみ実行・ローカルのfile://直開き時はエラーを出さずスキップ） -->
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('ServiceWorker registration skipped:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>

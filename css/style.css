@@ -1,0 +1,229 @@
+body {
+  font-family: 'M PLUS Rounded 1c', sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  color: #f8fafc;
+}
+
+/* ゲーム風ボタンの立体スタイル */
+.btn-game {
+  transition: all 0.1s ease;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+  transform: translateY(0);
+}
+.btn-game:active:not(:disabled) {
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  transform: translateY(4px);
+}
+.btn-game:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* アコーディオン回転矢印 */
+.acc-chevron {
+  transition: transform 0.25s ease;
+}
+.acc-open .acc-chevron {
+  transform: rotate(180deg);
+}
+
+/* 敵のダメージシェイク演出 */
+@keyframes shake {
+  0%, 100% { transform: translateX(0) scale(1); }
+  20% { transform: translateX(-14px) scale(0.95) rotate(-5deg); filter: brightness(2) saturate(2); }
+  40% { transform: translateX(14px) scale(1.05) rotate(5deg); }
+  60% { transform: translateX(-10px) scale(0.98); }
+  80% { transform: translateX(10px) scale(1.02); }
+}
+.anim-shake {
+  animation: shake 0.45s ease-in-out;
+}
+
+/* 敵の待機アニメーション */
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+.anim-float {
+  animation: float 2.4s ease-in-out infinite;
+}
+
+/* ダメージ数値のポップアップ */
+@keyframes popDamage {
+  0% { opacity: 1; transform: translate(-50%, 0) scale(0.5); }
+  30% { opacity: 1; transform: translate(-50%, -35px) scale(1.3); }
+  100% { opacity: 0; transform: translate(-50%, -65px) scale(1); }
+}
+.damage-popup {
+  animation: popDamage 0.85s ease-out forwards;
+  pointer-events: none;
+}
+
+/* 斬撃エフェクト */
+@keyframes slashEffect {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(-45deg); }
+  40% { opacity: 1; transform: translate(-50%, -50%) scale(1.2) rotate(-15deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5) rotate(0deg); }
+}
+.slash-anim {
+  animation: slashEffect 0.35s ease-out forwards;
+  pointer-events: none;
+}
+
+/* 被ダメージ時の画面シェイク＆赤フラッシュ */
+@keyframes playerDamageShake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-10px, 6px); }
+  40% { transform: translate(10px, -6px); }
+  60% { transform: translate(-8px, -4px); }
+  80% { transform: translate(8px, 4px); }
+}
+.anim-player-damage {
+  animation: playerDamageShake 0.4s ease-in-out;
+  box-shadow: inset 0 0 60px rgba(244, 63, 94, 0.75) !important;
+}
+
+/* スクロールバー調整 */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: #1e293b; border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+
+/* =========================================================================
+   縦画面（ポートレート）＆ 横長画面（ランドスケープ・PCワイド）自動切替スタイル
+   - スマホ・タブレットの横置き (orientation: landscape) または PC/横長モニタ (min-width: 900px) で
+     自動的に2カラム・ワイド画面レイアウトへ切り替わります。
+   - 画面上部の「表示切替ボタン」から手動で固定することも可能です。
+========================================================================= */
+body.is-landscape #game-container {
+  max-width: 1200px;
+}
+
+/* 横長モード時のヘッダースリム化 */
+body.is-landscape header {
+  padding: 0.5rem 1rem;
+}
+
+/* --- ホーム画面：横長時は左右2ペインのダッシュボード構成 --- */
+body.is-landscape #home-layout-grid {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 1rem;
+  align-items: start;
+}
+body.is-landscape #home-genre-grid-wrap #genre-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* 横長時は右ペインのタブバーを表示し、アコーディオン見出しボタンを隠してパネル常時表示 */
+body.is-landscape #home-right-tabs {
+  display: flex !important;
+}
+body.is-landscape .acc-header-btn {
+  display: none !important;
+}
+body.is-landscape #home-right-col {
+  background: rgba(15, 23, 42, 0.75);
+  border: 2px solid #334155;
+  border-radius: 1.25rem;
+  padding: 0.75rem;
+  border-top-width: 2px;
+}
+body.is-landscape #home-shop-inv-grid {
+  display: block;
+}
+body.is-landscape .acc-panel-wrap {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body.is-landscape .acc-panel-body {
+  border-top: none !important;
+  padding: 0.25rem !important;
+}
+body.is-landscape #boss-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+/* --- バトル画面：横長時は左にバトルステージ、右に問題＆選択肢の2カラム構成 --- */
+body.is-landscape #battle-main-grid {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 1rem;
+  align-items: stretch;
+  flex: 1;
+}
+body.is-landscape #battle-stage-box {
+  min-height: 290px;
+  height: 100%;
+  justify-content: space-between;
+}
+body.is-landscape #enemy-visual-container {
+  height: 9.5rem;
+  margin: 0.5rem 0;
+}
+body.is-landscape #enemy-sprite {
+  font-size: 5.5rem;
+}
+body.is-landscape #enemy-sprite img {
+  max-height: 9rem !important;
+}
+body.is-landscape #battle-right-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+body.is-landscape #question-box {
+  flex: 1;
+  min-height: 130px;
+}
+body.is-landscape #choices-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* スマホ横置き（高さが低い画面）での一画面収まり最適化 */
+@media (max-height: 540px) and (orientation: landscape) {
+  body {
+    padding: 0.25rem !important;
+  }
+  body.is-landscape header {
+    padding: 0.35rem 0.75rem !important;
+  }
+  body.is-landscape main {
+    padding: 0.5rem 0.75rem !important;
+  }
+  body.is-landscape #battle-stage-box {
+    min-height: 200px !important;
+    padding: 0.5rem 0.75rem !important;
+  }
+  body.is-landscape #enemy-visual-container {
+    height: 5.5rem !important;
+  }
+  body.is-landscape #enemy-sprite {
+    font-size: 3.75rem !important;
+  }
+  body.is-landscape #enemy-sprite img {
+    max-height: 5.25rem !important;
+  }
+  body.is-landscape #question-box {
+    min-height: 80px !important;
+    padding: 0.5rem 0.75rem !important;
+  }
+  body.is-landscape #question-text {
+    font-size: 1.05rem !important;
+  }
+  body.is-landscape #choices-grid button {
+    padding: 0.5rem 0.75rem !important;
+    font-size: 0.95rem !important;
+  }
+}
+
+/* タイトル画面のフェード演出 */
+#screen-title {
+  transition: opacity 0.25s ease;
+}
+#screen-title.title-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
