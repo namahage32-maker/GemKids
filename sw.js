@@ -2,7 +2,7 @@
  * GemKids Service Worker (sw.js)
  * ========================================================================= */
 
-const CACHE_VERSION = 'gemkids-cache-v0.2';
+const CACHE_VERSION = 'gemkids-cache-v0.3';
 
 // 初回アクセス時に必ずキャッシュしておく基本ファイルリスト
 const PRECACHE_ASSETS = [
