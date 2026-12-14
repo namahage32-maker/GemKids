@@ -722,13 +722,46 @@
   <script src="./js/core/ui.js"></script>
   <script src="./js/core/battle.js"></script>
 
-  <!-- 3. PWA Service Worker 登録（http/https環境のみ実行・ローカルのfile://直開き時はエラーを出さずスキップ） -->
+  <!-- 3. PWA Service Worker 登録 ＆ 全画像・音声の自動キャッシュ指示 -->
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch((err) => {
+      window.addEventListener('load', async () => {
+        try {
+          await navigator.serviceWorker.register('./sw.js');
+          if (navigator.storage && navigator.storage.persist) {
+            navigator.storage.persist().catch(() => {});
+          }
+          const readyReg = await navigator.serviceWorker.ready;
+          if (navigator.onLine && readyReg.active) {
+            const urls = new Set(['./assets/images/title.png']);
+            if (typeof MONSTER_DATA !== 'undefined') {
+              MONSTER_DATA.forEach(m => { if (m.image) urls.add(m.image); });
+            }
+            if (typeof BOSS_DATA !== 'undefined') {
+              BOSS_DATA.forEach(b => { if (b.image) urls.add(b.image); });
+            }
+            if (typeof REVIEW_BOSS_CONFIG !== 'undefined' && REVIEW_BOSS_CONFIG.image) {
+              urls.add(REVIEW_BOSS_CONFIG.image);
+            }
+            if (typeof QUESTION_DATA !== 'undefined') {
+              QUESTION_DATA.forEach(q => { if (q.image) urls.add(q.image); });
+            }
+            if (typeof CUSTOM_AUDIO_FILES !== 'undefined') {
+              Object.values(CUSTOM_AUDIO_FILES).forEach(src => { if (src) urls.add(src); });
+            }
+            if (typeof BGM_PLAYLIST !== 'undefined') {
+              BGM_PLAYLIST.forEach(src => { if (src) urls.add(src); });
+            }
+            // 相対パスを完全なURLに変換してsw.jsへ送信
+            const fullUrls = Array.from(urls).map(u => new URL(u, location.href).href);
+            readyReg.active.postMessage({
+              type: 'CACHE_MEDIA_URLS',
+              urls: fullUrls
+            });
+          }
+        } catch (err) {
           console.warn('ServiceWorker registration skipped:', err);
-        });
+        }
       });
     }
   </script>
