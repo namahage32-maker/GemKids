@@ -677,7 +677,7 @@ function updateEnemyDisplay() {
 
   const spriteEl = document.getElementById('enemy-sprite');
   if (enemy.image) {
-    spriteEl.innerHTML = `<img src="${enemy.image}" alt="${enemy.name}" class="max-h-24 sm:max-h-28 object-contain">`;
+    spriteEl.innerHTML = `<img src="${enemy.image}" alt="${enemy.name}" class="max-h-24 sm:max-h-28 object-contain" onerror="this.parentElement.textContent='${enemy.emoji}'">`;
   } else {
     spriteEl.textContent = enemy.emoji;
   }
